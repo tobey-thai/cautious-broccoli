@@ -36,12 +36,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .pbw{width:100%;height:6px;background:var(--sl);border-radius:3px;overflow:hidden}
 .pb{height:100%;background:var(--ac);transition:width .2s}
 .pt{font-size:14px;color:var(--dm)}
-.row{display:flex;align-items:center;gap:14px;width:100%;max-width:480px;margin:0 auto}
+.row{display:flex;align-items:center;gap:14px;width:100%;max-width:480px;margin:0 auto;position:relative}
 .chr{flex:1;font-size:min(170px,28vh);font-weight:700;line-height:1.1;min-height:28vh;display:flex;align-items:center;justify-content:center}
 .lsb{width:52px;height:52px;border-radius:50%;border:2px solid var(--bd);background:var(--sl);color:var(--tx);font-size:22px;cursor:pointer;-webkit-tap-highlight-color:transparent;flex-shrink:0;transition:all .15s}
 .lsb:hover{border-color:var(--ac);background:#2a4080;color:var(--ac)}
 .lsb:active{background:#2a4080}
 .lsb.off{display:none}
+.hb{position:absolute;top:0;right:0;max-width:60%;padding:4px 10px;background:var(--sl);border:1px solid var(--bd);border-radius:6px;color:var(--ac);font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent;visibility:hidden;text-align:right}
+.hb.show{visibility:visible}
 .iw{width:85%;max-width:360px}
 .inp{width:100%;padding:14px 20px;border:2px solid var(--bd);border-radius:12px;background:var(--sl);color:var(--tx);font-size:20px;text-align:center;outline:none;-webkit-appearance:none;font-family:inherit}
 .inp::placeholder{color:var(--dm)}.inp:focus{border-color:var(--ac)}
@@ -140,6 +142,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
   <div class="pt" id="pt">0 / 0</div>
   <div class="row">
     <div class="chr" id="chr"></div>
+    <button class="hb" id="hb" type="button">Hint</button>
     <button class="lsb off" id="lsb" aria-label="Listen">🔊</button>
   </div>
   <div class="iw"><input type="text" class="inp" id="inp" placeholder="type romanization" autocomplete="off" autocorrect="off" enterkeyhint="go"></div>
@@ -424,11 +427,20 @@ function showChar(){
   const k=batch[idx];
   $('chr').textContent=k.c;$('chr').className='chr';
   $('lsb').classList.toggle('off',!(k&&k.lang==='kr'));
+  hideHint();
   const inp=$('inp');inp.value='';inp.className='inp';inp.focus();
   updateProg();updateBadge();
 }
 
 function updateProg(){$('pb').style.width=(batch.length?idx/batch.length*100:0)+'%';$('pt').textContent=`${idx} / ${batch.length}`}
+function hideHint(){const h=$('hb');h.classList.remove('show');h.textContent='Hint'}
+function showHintBtn(){const h=$('hb');h.textContent='Hint';h.classList.add('show')}
+$('hb').addEventListener('click',()=>{
+  const k=batch[idx];if(!k)return;
+  const h=$('hb');
+  h.textContent=h.textContent==='Hint'?k.r.join(' / '):'Hint';
+  $('inp').focus();
+});
 function updateBadge(){if(wrongSet.size){$('wc').textContent=wrongSet.size;$('rbg').classList.add('show')}else $('rbg').classList.remove('show')}
 
 function submit(){
@@ -455,6 +467,7 @@ function submit(){
     setTimeout(()=>{inp.classList.remove('shk');inp.focus();submitting=false},400);
     inp.select();inp.focus();
     updateBadge();
+    showHintBtn();
   }
 }
 
@@ -464,12 +477,7 @@ $('lsb').addEventListener('click',()=>{const k=batch[idx];if(k)speak(k)});
 // ──────────── REVIEW ────────────
 function openReview(){
   if(!wrongSet.size)return;
-  const items=[...wrongSet].map(c=>K[c]).filter(Boolean).sort((a,b)=>{
-    const gA=a.g||'x',gB=b.g||'x';
-    const order={'h':0,'k':1,'c':2,'v':3,'s':4,'x':5};
-    if(gA!==gB)return (order[gA]??99)-(order[gB]??99);
-    return a.p-b.p;
-  });
+  const items=[...wrongSet].map(c=>K[c]).filter(Boolean);   // order of first mistake
   $('revTitle').textContent=`Wrong answers (${items.length})`;
   const rc=$('rcards');rc.innerHTML='';
   items.forEach(k=>{
@@ -542,12 +550,7 @@ function finishBatch(){
   $('doneStats').innerHTML=`<strong>${lang}</strong>${retryRound?' (retry round)':''}<br>${t-m} / ${t} correct — ${t?Math.round((t-m)/t*100):100}%<br>Best streak: ${bestStreak}`;
   const dw=$('doneWrong');dw.innerHTML='';
   if(m){
-    const sorted=[...wrongSet].map(c=>K[c]).filter(Boolean).sort((a,b)=>{
-      const gA=a.g||'x',gB=b.g||'x';
-      const order={'h':0,'k':1,'c':2,'v':3,'s':4,'x':5};
-      if(gA!==gB)return (order[gA]??99)-(order[gB]??99);
-      return a.p-b.p;
-    });
+    const sorted=[...wrongSet].map(c=>K[c]).filter(Boolean);   // order of first mistake
     const lbl=document.createElement('div');lbl.className='hint';lbl.style.width='100%';lbl.textContent=`Missed (${m})`;dw.appendChild(lbl);
     sorted.forEach(k=>{
       const chip=document.createElement('span');chip.className='mc';chip.style.cursor='default';
